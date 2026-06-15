@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Memorama interactivo UAEMEX para 1 o 2 jugadores con datos curiosos." />
+  <title>Memorama UAEMEX</title>
+  <style>
+    :root {
+      --verde:        #006747;
+      --verde-claro:  #008a5e;
+      --dorado:       #C5A028;
+      --dorado-claro: #e6bb30;
+      --fondo:        #0d1f17;
+      --fondo-card:   #112b1e;
+      --texto:        #f0ede3;
+      --texto-suave:  #a8c4b2;
+      --radio:        10px;
+      --trans:        0.55s;
+
+      /* Colores jugadores */
+      --j1-color:     #38bdf8;   /* azul cielo */
+      --j1-dark:      #0369a1;
+      --j2-color:     #f97316;   /* naranja */
+      --j2-dark:      #c2410c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--fondo);
+      background-image:
+        radial-gradient(ellipse at 20% 10%, rgba(0,103,71,.25) 0%, transparent 55%),
+        radial-gradient(ellipse at 80% 90%, rgba(197,160,40,.12) 0%, transparent 50%);
+      color: var(--texto);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 12px 48px;
+    }
+
+    /* ---- ENCABEZADO ---- */
+    header { text-align: center; margin-bottom: 18px; }
+    .logo-escudo { font-size: 48px; filter: drop-shadow(0 0 10px rgba(197,160,40,.5)); }
+    h1 { font-size: clamp(1.4rem,4vw,2rem); font-weight:800; letter-spacing:.06em; color:var(--dorado); text-transform:uppercase; }
+    h1 span { color:var(--texto); font-weight:300; }
+    .subtitulo { font-size:.78rem; color:var(--texto-suave); margin-top:3px; letter-spacing:.08em; text-transform:uppercase; }
+
+    /* ---- PANTALLA INICIO ---- */
+    #pantalla-inicio {
+      background: var(--fondo-card);
+      border: 1px solid rgba(197,160,40,.3);
+      border-radius: 16px;
+      padding: 32px 36px;
+      text-align: center;
+      max-width: 400px;
+      width: 100%;
+      margin-top: 10px;
+    }
+    #pantalla-inicio h2 { color:var(--dorado); font-size:1.2rem; margin-bottom:18px; }
+
+    .modo-btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 12px;
+      transition: transform .15s, box-shadow .15s;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .modo-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+    .modo-btn.solo  { background: linear-gradient(135deg,var(--verde),var(--verde-claro)); color:#fff; }
+    .modo-btn.duo   { background: linear-gradient(135deg,var(--j1-dark),var(--j2-dark)); color:#fff; border-color: rgba(255,255,255,.15); }
+
+    .nombre-inputs { display:flex; gap:10px; margin-bottom:14px; }
+    .nombre-inputs input {
+      flex:1; padding:10px 12px; border-radius:8px; border:2px solid;
+      background:#0d2318; color:var(--texto); font-size:.9rem; outline:none;
+    }
+    .nombre-inputs input:nth-child(1) { border-color:var(--j1-color); }
+    .nombre-inputs input:nth-child(2) { border-color:var(--j2-color); }
+    #nombres-section { display:none; }
+
+    /* ---- SCOREBOARD 2 JUGADORES ---- */
+    #scoreboard {
+      display: none;
+      gap: 12px;
+      margin-bottom: 16px;
+      width: 100%;
+      max-width: 760px;
+    }
+    #scoreboard.visible { display: flex; }
+
+    .score-card {
+      flex: 1;
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 2px solid transparent;
+      transition: border-color .3s, box-shadow .3s;
+      background: var(--fondo-card);
+    }
+    .score-card.j1 { border-color: var(--j1-color); }
+    .score-card.j2 { border-color: var(--j2-color); }
+    .score-card.activo { box-shadow: 0 0 16px rgba(255,255,255,.25); }
+    .score-card.activo.j1 { box-shadow: 0 0 16px rgba(56,189,248,.5); }
+    .score-card.activo.j2 { box-shadow: 0 0 16px rgba(249,115,22,.5); }
+
+    .score-info { display:flex; flex-direction:column; gap:2px; }
+    .score-nombre { font-weight:700; font-size:.9rem; }
+    .score-card.j1 .score-nombre { color:var(--j1-color); }
+    .score-card.j2 .score-nombre { color:var(--j2-color); }
+    .score-turno-tag {
+      font-size:.62rem; font-weight:700; letter-spacing:.08em;
+      text-transform:uppercase; color:var(--texto-suave);
+      display:none;
+    }
+    .score-card.activo .score-turno-tag { display:block; }
+    .score-puntos { font-size:2rem; font-weight:800; }
+    .score-card.j1 .score-puntos { color:var(--j1-color); }
+    .score-card.j2 .score-puntos { color:var(--j2-color); }
+
+    /* ---- STATS 1 JUGADOR ---- */
+    .stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      background:var(--fondo-card);
+      border:1px solid rgba(197,160,40,.25);
+      border-radius:var(--radio);
+      padding:8px 20px;
+      text-align:center;
+    }
+    .stat-label { font-size:.6rem; text-transform:uppercase; letter-spacing:.1em; color:var(--texto-suave); }
+    .stat-value { font-size:1.4rem; font-weight:700; color:var(--dorado); font-variant-numeric:tabular-nums; }
+
+    /* ---- BOTÓN REINICIAR ---- */
+    #btn-reiniciar {
+      background: linear-gradient(135deg,var(--verde),var(--verde-claro));
+      color:#fff; border:none; border-radius:8px; padding:9px 24px;
+      font-size:.85rem; font-weight:600; letter-spacing:.05em;
+      cursor:pointer; margin-bottom:20px; text-transform:uppercase;
+      transition:transform .15s, box-shadow .15s;
+      box-shadow:0 4px 14px rgba(0,103,71,.4);
+    }
+    #btn-reiniciar:hover { transform:translateY(-2px); box-shadow:0 6px 20px rgba(0,103,71,.55); }
+
+    /* ---- TABLERO ---- */
+    #tablero {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 9px;
+      max-width: 760px;
+      width: 100%;
+    }
+
+    /* ---- TARJETA ---- */
+    .tarjeta { aspect-ratio:2/3; perspective:900px; cursor:pointer; }
+    .tarjeta-inner {
+      width:100%; height:100%; position:relative;
+      transform-style:preserve-3d;
+      transition:transform var(--trans) cubic-bezier(.4,0,.2,1);
+      border-radius:var(--radio);
+    }
+    .tarjeta.volteada .tarjeta-inner,
+    .tarjeta.encontrada .tarjeta-inner { transform:rotateY(180deg); }
+
+    .tarjeta-cara, .tarjeta-reverso {
+      position:absolute; inset:0; border-radius:var(--radio);
+      backface-visibility:hidden; -webkit-backface-visibility:hidden;
+      display:flex; flex-direction:column; align-items:center;
+      justify-content:center; overflow:hidden;
+    }
+
+    .tarjeta-reverso {
+      background:var(--verde);
+      border:2px solid rgba(197,160,40,.3);
+    }
+    .reverso-logo { font-size:clamp(1.1rem,3vw,1.9rem); }
+    .reverso-texto { font-size:clamp(.38rem,1vw,.58rem); font-weight:700; color:var(--dorado); letter-spacing:.1em; }
+
+    .tarjeta-cara {
+      background:var(--fondo-card);
+      border:2px solid rgba(197,160,40,.2);
+      transform:rotateY(180deg);
+      padding:5px 4px 4px; gap:3px;
+    }
+    .tarjeta-icono { font-size:clamp(1.5rem,3.8vw,2.5rem); line-height:1; text-align:center; }
+    .tarjeta-nombre { font-size:clamp(.36rem,.95vw,.55rem); text-align:center; color:var(--texto-suave); line-height:1.2; padding:0 2px; }
+
+    /* Borde de color por jugador al encontrar */
+    .tarjeta.encontrada-j1 .tarjeta-cara { border-color:var(--j1-color); box-shadow:0 0 12px rgba(56,189,248,.55); background:#0c2030; }
+    .tarjeta.encontrada-j2 .tarjeta-cara { border-color:var(--j2-color); box-shadow:0 0 12px rgba(249,115,22,.55); background:#2a1000; }
+    .tarjeta.encontrada-j1, .tarjeta.encontrada-j2 { cursor:default; }
+    /* modo 1 jugador */
+    .tarjeta.encontrada .tarjeta-cara { border-color:var(--dorado); box-shadow:0 0 12px rgba(197,160,40,.6); background:#0e2b1a; }
+
+    /* ---- MODAL DATO CURIOSO ---- */
+    #modal-dato {
+      display:none; position:fixed; inset:0;
+      background:rgba(0,0,0,.75); z-index:200;
+      align-items:center; justify-content:center; padding:20px;
+    }
+    #modal-dato.activo { display:flex; }
+    .dato-caja {
+      background:var(--fondo-card);
+      border:2px solid var(--dorado);
+      border-radius:16px; padding:30px 34px;
+      text-align:center; max-width:360px; width:100%;
+      animation:pop-in .4s cubic-bezier(.175,.885,.32,1.275);
+    }
+    .dato-icono-grande { font-size:3rem; margin-bottom:8px; }
+    .dato-caja h3 { font-size:1rem; color:var(--dorado); margin-bottom:10px; text-transform:uppercase; letter-spacing:.05em; }
+    .dato-caja p { font-size:.88rem; line-height:1.55; color:var(--texto-suave); }
+    /* banner de jugador en dato curioso */
+    .dato-jugador-tag {
+      display:inline-block; border-radius:6px;
+      padding:3px 12px; font-size:.7rem; font-weight:700;
+      letter-spacing:.08em; text-transform:uppercase;
+      margin-bottom:12px;
+    }
+    .dato-jugador-tag.j1 { background:rgba(56,189,248,.18); color:var(--j1-color); }
+    .dato-jugador-tag.j2 { background:rgba(249,115,22,.18); color:var(--j2-color); }
+    .dato-jugador-tag.solo { display:none; }
+
+    #btn-cerrar-dato {
+      margin-top:18px; background:var(--dorado); color:#000;
+      border:none; border-radius:8px; padding:9px 26px;
+      font-weight:700; font-size:.88rem; cursor:pointer;
+      text-transform:uppercase; letter-spacing:.05em;
+      transition:background .2s;
+    }
+    #btn-cerrar-dato:hover { background:var(--dorado-claro); }
+
+    /* ---- MODAL VICTORIA ---- */
+    #modal-victoria {
+      display:none; position:fixed; inset:0;
+      background:rgba(0,0,0,.82); z-index:300;
+      align-items:center; justify-content:center; padding:20px;
+    }
+    #modal-victoria.activo { display:flex; }
+    .victoria-caja {
+      background:var(--fondo-card);
+      border:2px solid var(--dorado); border-radius:16px;
+      padding:36px 40px; text-align:center; max-width:400px;
+      box-shadow:0 0 40px rgba(197,160,40,.3);
+      animation:pop-in .4s cubic-bezier(.175,.885,.32,1.275);
+    }
+    .victoria-caja h2 { font-size:1.6rem; color:var(--dorado); margin-bottom:6px; }
+    .victoria-caja p  { color:var(--texto-suave); font-size:.9rem; margin-bottom:4px; }
+    .victoria-caja strong { color:var(--texto); }
+    .ganador-texto { font-size:1.1rem; font-weight:700; margin:10px 0 4px; }
+    .ganador-texto.j1 { color:var(--j1-color); }
+    .ganador-texto.j2 { color:var(--j2-color); }
+    .ganador-texto.empate { color:var(--dorado); }
+
+    #btn-modal-reiniciar {
+      margin-top:18px; background:var(--dorado); color:#000;
+      border:none; border-radius:8px; padding:10px 28px;
+      font-weight:700; font-size:.95rem; cursor:pointer;
+      text-transform:uppercase; letter-spacing:.05em;
+      transition:background .2s;
+    }
+    #btn-modal-reiniciar:hover { background:var(--dorado-claro); }
+
+    @keyframes pop-in {
+      from { transform:scale(.7); opacity:0; }
+      to   { transform:scale(1);  opacity:1; }
+    }
+
+    /* ---- RESPONSIVO ---- */
+    @media (max-width:600px) {
+      #tablero { grid-template-columns:repeat(4,1fr); gap:6px; }
+      .nombre-inputs { flex-direction:column; }
+    }
+    @media (prefers-reduced-motion:reduce) { .tarjeta-inner { transition:none; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-escudo">🏛️</div>
+  <h1>Memorama <span>UAEMEX</span></h1>
+  <p class="subtitulo">Universidad Autónoma del Estado de México</p>
+</header>
+
+<!-- PANTALLA INICIO -->
+<div id="pantalla-inicio">
+  <h2>¿Cómo quieres jugar?</h2>
+  <button class="modo-btn solo" onclick="iniciarModo(1)">🎓 Un jugador</button>
+  <button class="modo-btn duo"  onclick="mostrarNombres()">👥 Dos jugadores</button>
+
+  <div id="nombres-section">
+    <div class="nombre-inputs">
+      <input id="nombre-j1" type="text" maxlength="12" placeholder="Jugador 1" />
+      <input id="nombre-j2" type="text" maxlength="12" placeholder="Jugador 2" />
+    </div>
+    <button class="modo-btn duo" onclick="iniciarModo(2)">▶ Comenzar partida</button>
+  </div>
+</div>
+
+<!-- JUEGO (oculto al inicio) -->
+<div id="juego" style="display:none; flex-direction:column; align-items:center; width:100%; max-width:780px;">
+
+  <!-- SCOREBOARD 2 JUGADORES -->
+  <div id="scoreboard">
+    <div class="score-card j1 activo" id="sc-j1">
+      <div class="score-info">
+        <div class="score-nombre" id="sc-nombre-j1">Jugador 1</div>
+        <div class="score-turno-tag">Tu turno ▶</div>
+      </div>
+      <div class="score-puntos" id="sc-pts-j1">0</div>
+    </div>
+    <div class="score-card j2" id="sc-j2">
+      <div class="score-info">
+        <div class="score-nombre" id="sc-nombre-j2">Jugador 2</div>
+        <div class="score-turno-tag">Tu turno ▶</div>
+      </div>
+      <div class="score-puntos" id="sc-pts-j2">0</div>
+    </div>
+  </div>
+
+  <!-- STATS 1 JUGADOR -->
+  <div class="stats" id="stats-solo">
+    <div class="stat-box">
+      <div class="stat-label">Tiempo</div>
+      <div class="stat-value" id="tiempo">00:00</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Intentos</div>
+      <div class="stat-value" id="intentos">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Pares</div>
+      <div class="stat-value" id="pares">0 / 14</div>
+    </div>
+  </div>
+
+  <button id="btn-reiniciar">🔄 Nueva partida</button>
+  <div id="tablero"></div>
+</div>
+
+<!-- MODAL DATO CURIOSO -->
+<div id="modal-dato">
+  <div class="dato-caja">
+    <div class="dato-jugador-tag solo" id="dato-jugador-tag">Jugador 1</div>
+    <div class="dato-icono-grande" id="dato-icono">🏛️</div>
+    <h3 id="dato-titulo">Título</h3>
+    <p id="dato-texto">Dato curioso...</p>
+    <button id="btn-cerrar-dato">¡Entendido!</button>
+  </div>
+</div>
+
+<!-- MODAL VICTORIA -->
+<div id="modal-victoria">
+  <div class="victoria-caja">
+    <div style="font-size:3rem;margin-bottom:8px">🎓</div>
+    <h2>¡Juego terminado!</h2>
+    <div class="ganador-texto" id="ganador-texto"></div>
+    <p id="res-puntajes"></p>
+    <p id="res-tiempo-solo"></p>
+    <p id="res-intentos-solo"></p>
+    <button id="btn-modal-reiniciar">Jugar de nuevo</button>
+  </div>
+</div>
+
+<script>
+/* =============================================
+   DATOS: 14 SÍMBOLOS UAEMEX + DATOS CURIOSOS
+============================================= */
+const SIMBOLOS = [
+  {
+    id: 1, icono: '🗿', nombre: 'Monumento\nal Maestro',
+    dato: 'Esta escultura fue inaugurada en 1956 y rinde homenaje a todos los docentes de la UAEMEX. Representa la entrega y vocación del maestro como pilar de la educación pública en el Estado de México.'
+  },
+  {
+    id: 2, icono: '🏛️', nombre: 'Monumento\na la Autonomía',
+    dato: 'Fue erigido para conmemorar la autonomía universitaria obtenida en 1943. La UAEMEX fue una de las primeras universidades del país en lograr su plena independencia del gobierno estatal.'
+  },
+  {
+    id: 3, icono: '🛡️', nombre: 'Escudo\nde la UAEMEX',
+    dato: 'El escudo universitario lleva el lema "Patria, Ciencia y Trabajo". Fue diseñado en 1956 y sus colores verde y dorado representan la esperanza y la excelencia académica respectivamente.'
+  },
+  {
+    id: 4, icono: '🏰', nombre: 'Rectoría\nUAEMEX',
+    dato: 'El edificio de Rectoría se ubica en Toluca y data del siglo XIX. Originalmente fue el Palacio de la Inquisición; hoy es el corazón administrativo de una de las universidades más grandes de México.'
+  },
+  {
+    id: 5, icono: '🍊', nombre: 'Jardín de\nlos Naranjos',
+    dato: 'Este histórico jardín en el centro de Toluca lleva siglos siendo punto de encuentro de los universitarios. Sus árboles de naranja han sido testigos de generaciones de estudiantes y reuniones académicas.'
+  },
+  {
+    id: 6, icono: '🎵', nombre: 'Himno\nInstitucional',
+    dato: 'El Himno de la UAEMEX fue compuesto en los años 50. Su letra exalta los valores de la educación, la ciencia y el compromiso social. Se entona en cada ceremonia oficial de la universidad.'
+  },
+  {
+    id: 7, icono: '🎭', nombre: 'Aula\nMagna',
+    dato: 'El Aula Magna "Lic. Adolfo López Mateos" tiene capacidad para más de 1,000 personas. Ha sido sede de eventos académicos, culturales y artísticos de relevancia nacional e internacional.'
+  },
+  {
+    id: 8, icono: '👤', nombre: 'Adolfo\nLópez Mateos',
+    dato: 'Egresado de la UAEMEX, Adolfo López Mateos fue presidente de México de 1958 a 1964. Impulsó la educación pública y la política exterior independiente; es el único mexiquense en haber presidido el país.'
+  },
+  {
+    id: 9, icono: '🌳', nombre: 'Árbol\nde la Mora',
+    dato: 'La mora blanca (Morus alba) es el árbol representativo de la UAEMEX. Fue plantada en el patio central del edificio histórico y simboliza el arraigo, la sabiduría y el crecimiento que brinda la educación.'
+  },
+  {
+    id: 10, icono: '📚', nombre: 'Biblioteca\nUniversitaria',
+    dato: 'La Biblioteca "Juan Josafat Pichardo" alberga más de 200,000 volúmenes. Fundada en 1828, es una de las bibliotecas universitarias más antiguas del centro de México.'
+  },
+  {
+    id: 11, icono: '🎪', nombre: 'Teatro\nUniversitario',
+    dato: 'El Teatro Universitario "José María Morelos y Pavón" fue inaugurado en la década de 1960. Es uno de los foros culturales más importantes del Estado de México, con aforo para 800 espectadores.'
+  },
+  {
+    id: 12, icono: '🏥', nombre: 'Facultad\nde Medicina',
+    dato: 'La Facultad de Medicina de la UAEMEX fue fundada en 1828, siendo una de las más antiguas del país. Ha formado a miles de médicos que sirven en hospitales públicos de toda la República.'
+  },
+  {
+    id: 13, icono: '🏟️', nombre: 'Estadio\nUniversitario',
+    dato: 'El Estadio Universitario "Alberto \"Chivo\" Córdova" es la casa de los Potros UAEMEX. Tiene capacidad para 25,000 aficionados y fue construido en la década de 1970 en los terrenos del campus principal.'
+  },
+  {
+    id: 14, icono: '🏛', nombre: 'Centro Cultural\nUniversitario',
+    dato: 'El Centro Cultural Universitario alberga museos, galerías y espacios de difusión artística. Organiza más de 300 eventos al año y es el principal espacio de extensión cultural de la UAEMEX.'
+  },
+];
+
+/* =============================================
+   ESTADO GLOBAL
+============================================= */
+let modo = 1; // 1 o 2 jugadores
+let jugadores = ['Jugador 1', 'Jugador 2'];
+let turno = 0; // 0 = J1, 1 = J2
+
+let tarjetas = [];
+let voltadas = [];
+let encontradas = 0;
+let intentos = 0;
+let bloqueado = false;
+let iniciado = false;
+let segundos = 0;
+let intervalo = null;
+let puntos = [0, 0];
+let parPendiente = null; // dato curioso pendiente de mostrar
+
+/* =============================================
+   PANTALLA INICIO
+============================================= */
+function mostrarNombres() {
+  document.getElementById('nombres-section').style.display = 'block';
+}
+
+function iniciarModo(m) {
+  modo = m;
+  if (m === 2) {
+    const n1 = document.getElementById('nombre-j1').value.trim() || 'Jugador 1';
+    const n2 = document.getElementById('nombre-j2').value.trim() || 'Jugador 2';
+    jugadores = [n1, n2];
+  }
+  document.getElementById('pantalla-inicio').style.display = 'none';
+  const juego = document.getElementById('juego');
+  juego.style.display = 'flex';
+
+  if (modo === 2) {
+    document.getElementById('scoreboard').classList.add('visible');
+    document.getElementById('stats-solo').style.display = 'none';
+    document.getElementById('sc-nombre-j1').textContent = jugadores[0];
+    document.getElementById('sc-nombre-j2').textContent = jugadores[1];
+  } else {
+    document.getElementById('scoreboard').classList.remove('visible');
+    document.getElementById('stats-solo').style.display = 'flex';
+  }
+
+  construirTablero();
+}
+
+/* =============================================
+   CRONÓMETRO (solo modo 1 jugador)
+============================================= */
+function iniciarCronometro() {
+  if (intervalo) clearInterval(intervalo);
+  segundos = 0;
+  intervalo = setInterval(() => {
+    segundos++;
+    document.getElementById('tiempo').textContent = fmtTiempo(segundos);
+  }, 1000);
+}
+
+function detenerCronometro() { clearInterval(intervalo); intervalo = null; }
+function fmtTiempo(s) { return `${pad(Math.floor(s/60))}:${pad(s%60)}`; }
+function pad(n) { return String(n).padStart(2,'0'); }
+
+/* =============================================
+   MEZCLAR
+============================================= */
+function mezclar(arr) {
+  const a = [...arr];
+  for (let i = a.length-1; i>0; i--) {
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+/* =============================================
+   CONSTRUIR TABLERO
+============================================= */
+function construirTablero() {
+  tarjetas = mezclar([...SIMBOLOS,...SIMBOLOS].map((s,i)=>({...s,uid:i,volteada:false,encontrada:false})));
+  voltadas=[];encontradas=0;intentos=0;bloqueado=false;iniciado=false;
+  puntos=[0,0]; turno=0;
+  detenerCronometro();
+  actualizarStats();
+  actualizarScoreboard();
+
+  const tablero = document.getElementById('tablero');
+  tablero.innerHTML = '';
+
+  for (let i=0; i<tarjetas.length; i++) {
+    const d = tarjetas[i];
+    const div = document.createElement('div');
+    div.classList.add('tarjeta');
+    div.dataset.indice = i;
+    div.setAttribute('role','button');
+    div.setAttribute('aria-label','Tarjeta oculta');
+    div.setAttribute('tabindex','0');
+    div.innerHTML = `
+      <div class="tarjeta-inner">
+        <div class="tarjeta-reverso">
+          <div class="reverso-logo">🦁</div>
+          <div class="reverso-texto">UAEMEX</div>
+        </div>
+        <div class="tarjeta-cara">
+          <div class="tarjeta-icono">${d.icono}</div>
+          <div class="tarjeta-nombre">${d.nombre}</div>
+        </div>
+      </div>`;
+    div.addEventListener('click', ()=>manejarClic(i));
+    div.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' ') manejarClic(i); });
+    tablero.appendChild(div);
+  }
+}
+
+/* =============================================
+   STATS UI
+============================================= */
+function actualizarStats() {
+  document.getElementById('intentos').textContent = intentos;
+  document.getElementById('pares').textContent = `${encontradas} / 14`;
+}
+
+function actualizarScoreboard() {
+  document.getElementById('sc-pts-j1').textContent = puntos[0];
+  document.getElementById('sc-pts-j2').textContent = puntos[1];
+  const c1 = document.getElementById('sc-j1');
+  const c2 = document.getElementById('sc-j2');
+  c1.classList.toggle('activo', turno===0);
+  c2.classList.toggle('activo', turno===1);
+}
+
+/* =============================================
+   CLIC EN TARJETA
+============================================= */
+function manejarClic(indice) {
+  const d = tarjetas[indice];
+  if (bloqueado || d.encontrada || voltadas.includes(indice)) return;
+
+  if (!iniciado) {
+    iniciado = true;
+    if (modo===1) iniciarCronometro();
+  }
+
+  voltear(indice, true);
+  voltadas.push(indice);
+
+  if (voltadas.length === 2) {
+    bloqueado = true;
+    intentos++;
+    actualizarStats();
+    verificarPar();
+  }
+}
+
+function voltear(indice, mostrar) {
+  const el = document.querySelector(`.tarjeta[data-indice="${indice}"]`);
+  if (!el) return;
+  if (mostrar) {
+    el.classList.add('volteada');
+    el.setAttribute('aria-label', tarjetas[indice].nombre.replace('\n',' '));
+  } else {
+    el.classList.remove('volteada');
+    el.setAttribute('aria-label','Tarjeta oculta');
+  }
+}
+
+/* =============================================
+   VERIFICAR PAR
+============================================= */
+function verificarPar() {
+  const [i1, i2] = voltadas;
+  const t1 = tarjetas[i1];
+  const t2 = tarjetas[i2];
+
+  if (t1.id === t2.id) {
+    // PAR CORRECTO
+    t1.encontrada = true;
+    t2.encontrada = true;
+    encontradas++;
+
+    if (modo === 2) puntos[turno]++;
+
+    actualizarStats();
+    actualizarScoreboard();
+
+    // Guardar dato curioso para mostrar
+    parPendiente = { simbol: t1, jugadorIdx: turno };
+
+    setTimeout(() => {
+      marcarEncontrada(i1, turno);
+      marcarEncontrada(i2, turno);
+      voltadas = [];
+      bloqueado = false;
+      // Mostrar dato curioso
+      mostrarDatoCurioso(parPendiente);
+    }, 500);
+
+  } else {
+    // PAR INCORRECTO → cambiar turno en modo 2
+    setTimeout(() => {
+      voltear(i1, false);
+      voltear(i2, false);
+      voltadas = [];
+      if (modo === 2) {
+        turno = turno === 0 ? 1 : 0;
+        actualizarScoreboard();
+      }
+      bloqueado = false;
+    }, 1200);
+  }
+}
+
+function marcarEncontrada(indice, jugadorIdx) {
+  const el = document.querySelector(`.tarjeta[data-indice="${indice}"]`);
+  if (!el) return;
+  el.classList.remove('volteada');
+  if (modo === 2) {
+    el.classList.add(jugadorIdx===0 ? 'encontrada-j1' : 'encontrada-j2');
+  } else {
+    el.classList.add('encontrada');
+  }
+}
+
+/* =============================================
+   MODAL DATO CURIOSO
+============================================= */
+function mostrarDatoCurioso({ simbol, jugadorIdx }) {
+  document.getElementById('dato-icono').textContent = simbol.icono;
+  document.getElementById('dato-titulo').textContent = simbol.nombre.replace('\n',' ');
+  document.getElementById('dato-texto').textContent  = simbol.dato;
+
+  const tag = document.getElementById('dato-jugador-tag');
+  if (modo === 2) {
+    tag.className = `dato-jugador-tag ${jugadorIdx===0?'j1':'j2'}`;
+    tag.textContent = `✨ Par de ${jugadores[jugadorIdx]}`;
+  } else {
+    tag.className = 'dato-jugador-tag solo';
+  }
+
+  document.getElementById('modal-dato').classList.add('activo');
+}
+
+document.getElementById('btn-cerrar-dato').addEventListener('click', () => {
+  document.getElementById('modal-dato').classList.remove('activo');
+  // Verificar si terminó el juego
+  if (encontradas === SIMBOLOS.length) {
+    setTimeout(victoria, 300);
+  }
+  // En modo 2, si encontró par, sigue el mismo jugador; si no, ya cambió
+});
+
+/* =============================================
+   VICTORIA
+============================================= */
+function victoria() {
+  if (modo === 1) detenerCronometro();
+
+  const ganadorEl = document.getElementById('ganador-texto');
+  const puntajesEl = document.getElementById('res-puntajes');
+  const tiempoEl = document.getElementById('res-tiempo-solo');
+  const intentosEl = document.getElementById('res-intentos-solo');
+
+  if (modo === 2) {
+    puntajesEl.innerHTML = `${jugadores[0]}: <strong>${puntos[0]} pares</strong> &nbsp;|&nbsp; ${jugadores[1]}: <strong>${puntos[1]} pares</strong>`;
+    tiempoEl.textContent = '';
+    intentosEl.textContent = `Intentos totales: ${intentos}`;
+    if (puntos[0] > puntos[1]) {
+      ganadorEl.className = 'ganador-texto j1';
+      ganadorEl.textContent = `🏆 ¡Ganó ${jugadores[0]}!`;
+    } else if (puntos[1] > puntos[0]) {
+      ganadorEl.className = 'ganador-texto j2';
+      ganadorEl.textContent = `🏆 ¡Ganó ${jugadores[1]}!`;
+    } else {
+      ganadorEl.className = 'ganador-texto empate';
+      ganadorEl.textContent = '🤝 ¡Empate!';
+    }
+  } else {
+    ganadorEl.className = 'ganador-texto empate';
+    ganadorEl.textContent = '¡Completaste el memorama!';
+    puntajesEl.textContent = '';
+    tiempoEl.innerHTML = `Tiempo: <strong>${fmtTiempo(segundos)}</strong>`;
+    intentosEl.innerHTML = `Intentos: <strong>${intentos}</strong>`;
+  }
+
+  document.getElementById('modal-victoria').classList.add('activo');
+}
+
+/* =============================================
+   REINICIAR
+============================================= */
+function reiniciar() {
+  document.getElementById('modal-victoria').classList.remove('activo');
+  document.getElementById('modal-dato').classList.remove('activo');
+  document.getElementById('juego').style.display = 'none';
+  document.getElementById('pantalla-inicio').style.display = 'block';
+  document.getElementById('nombres-section').style.display = 'none';
+}
+
+document.getElementById('btn-reiniciar').addEventListener('click', reiniciar);
+document.getElementById('btn-modal-reiniciar').addEventListener('click', reiniciar);
+</script>
+</body>
+</html>
